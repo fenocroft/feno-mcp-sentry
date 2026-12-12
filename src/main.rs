@@ -115,9 +115,14 @@ impl Sep3415EventSource for Plugin {
                 })
                 .and_then(Value::as_str)
                 .unwrap_or("");
-            let parsed = timestamp.parse::<chrono::DateTime<chrono::Utc>>().ok();
+            let parsed = time::OffsetDateTime::parse(
+                timestamp,
+                &time::format_description::well_known::Rfc3339,
+            )
+            .ok();
             let Some(parsed) = parsed else { continue };
-            let timestamp_ms = parsed.timestamp_millis().max(0) as u64;
+            let timestamp_ms =
+                u64::try_from(parsed.unix_timestamp_nanos().max(0) / 1_000_000).unwrap_or(u64::MAX);
             let id = issue.get("id").and_then(Value::as_str).unwrap_or("");
             if timestamp_ms < watermark.ts_ms
                 || (timestamp_ms == watermark.ts_ms && id <= watermark.last_id.as_str())
